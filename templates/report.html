@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医保审核天气报告</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.plot.ly/plotly-2.27.0.min.js" rel="stylesheet">
+    <style>
+        :root {
+            --sunny: #FFD700;
+            --cloudy: #B0C4DE;
+            --rainy: #4682B4;
+            --storm: #2F4F4F;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+        }
+
+        .navbar {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .weather-hero {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.8), rgba(118, 75, 162, 0.8));
+            border-radius: 20px;
+            padding: 40px;
+            margin: 20px 0;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .weather-hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 50%);
+            animation: pulse 3s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0.3; }
+        }
+
+        .weather-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+
+        .weather-metric {
+            display: inline-block;
+            background: rgba(255,255,255,0.15);
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin: 10px;
+            min-width: 150px;
+        }
+
+        .weather-metric h3 {
+            font-size: 36px;
+            margin: 0;
+            font-weight: 300;
+        }
+
+        .weather-metric small {
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            opacity: 0.8;
+        }
+
+        .risk-low { color: #4ade80; }
+        .risk-medium { color: #fbbf24; }
+        .risk-high { color: #f97316; }
+        .risk-extreme { color: #ef4444; }
+
+        .card {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 20px;
+            color: #fff;
+            margin-bottom: 20px;
+        }
+
+        .card-header {
+            background: rgba(255,255,255,0.1);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 20px;
+            font-weight: 600;
+        }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        .chart-container {
+            background: rgba(0,0,0,0.2);
+            border-radius: 15px;
+            padding: 15px;
+            min-height: 400px;
+        }
+
+        .dept-list {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .dept-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .dept-item:hover {
+            background: rgba(255,255,255,0.1);
+            transform: translateX(5px);
+        }
+
+        .dept-name {
+            font-weight: 600;
+        }
+
+        .denial-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .trend-up { background: #dc2626; }
+        .trend-down { background: #16a34a; }
+        .trend-stable { background: #ca8a04; }
+
+        .report-text {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 25px;
+            line-height: 1.8;
+            font-size: 16px;
+        }
+
+        .btn-download {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 10px;
+            padding: 12px 30px;
+            color: white;
+        }
+
+        .btn-download:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+            color: white;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 100px;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.1);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.3);
+            border-radius: 4px;
+        }
+
+        .forecast-item {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            margin: 5px;
+        }
+
+        .forecast-date {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-bottom: 5px;
+        }
+
+        .forecast-rate {
+            font-size: 24px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">🌤️ 医保审核天气报告</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/">上传新文件</a>
+                <div class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" id="exportDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        📥 导出
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-dark" aria-labelledby="exportDropdown">
+                        <li><a class="dropdown-item" href="#" id="exportExcel">📊 导出 Excel</a></li>
+                        <li><a class="dropdown-item" href="#" id="exportCSV">📋 导出 CSV</a></li>
+                        <li><a class="dropdown-item" href="#" id="exportPDF">📄 导出 PDF</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" id="downloadBtn">🌐 导出 HTML</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="loading" id="loadingSection">
+            <div class="spinner"></div>
+            <h3 class="mt-4">正在加载天气报告...</h3>
+        </div>
+
+        <div id="reportContent" style="display: none;">
+            <!-- Weather Hero Section -->
+            <div class="weather-hero">
+                <div class="weather-icon" id="mainWeatherIcon">☀️</div>
+                <h1 id="riskLevel">低风险</h1>
+                <p class="mb-4" id="weatherDescription">今日医保结算环境良好</p>
+
+                <div class="weather-metric">
+                    <h3 id="precipitation">15%</h3>
+                    <small>降水概率（拒付率）</small>
+                </div>
+                <div class="weather-metric">
+                    <h3 id="pressure">1013</h3>
+                    <small>气压 hPa（通过率）</small>
+                </div>
+                <div class="weather-metric">
+                    <h3 id="windLevel">2</h3>
+                    <small>风力等级（欺诈风险）</small>
+                </div>
+            </div>
+
+            <!-- Forecast Section -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">
+                            📈 未来天气预报
+                        </div>
+                        <div class="card-body">
+                            <div class="row" id="forecastContainer">
+                                <!-- Forecast items will be inserted here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Section -->
+            <div class="row">
+                <div class="col-lg-6">
+                    <div class="card">
+                        <div class="card-header">
+                            🗺️ 科室风险热力图
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container" id="heatmapChart"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="card">
+                        <div class="card-header">
+                            📉 趋势变化图
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container" id="trendChart"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-lg-6">
+                    <div class="card">
+                        <div class="card-header">
+                            🏥 科室风险排名
+                        </div>
+                        <div class="card-body dept-list" id="deptList">
+                            <!-- Department items will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="card">
+                        <div class="card-header">
+                            📋 AI 分析报告
+                        </div>
+                        <div class="card-body">
+                            <div class="report-text" id="reportText">
+                                正在生成分析报告...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Overview Chart -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">
+                            🌍 全局天气概览
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container" id="overviewChart"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script>
+        let reportData = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadReportData();
+        });
+
+        async function loadReportData() {
+            const dataStr = sessionStorage.getItem('weatherData');
+            const filename = sessionStorage.getItem('filename');
+
+            if (!dataStr) {
+                showError('未找到报告数据，请重新上传文件');
+                return;
+            }
+
+            try {
+                reportData = JSON.parse(dataStr);
+                renderReport(reportData);
+            } catch (error) {
+                console.error('Error loading data:', error);
+                showError('加载报告数据失败');
+            }
+        }
+
+        function renderReport(data) {
+            document.getElementById('loadingSection').style.display = 'none';
+            document.getElementById('reportContent').style.display = 'block';
+
+            const weather = data.weather_data;
+            const trend = data.trend;
+            const forecast = data.forecast;
+            const charts = data.charts;
+
+            // Weather metrics
+            document.getElementById('precipitation').textContent = weather.precipitation + '%';
+            document.getElementById('pressure').textContent = weather.pressure;
+            document.getElementById('windLevel').textContent = weather.wind_level || 0;
+
+            // Risk level
+            const riskText = weather.risk_level || '未知';
+            document.getElementById('riskLevel').textContent = riskText;
+
+            // Set color based on risk
+            const riskEl = document.getElementById('riskLevel');
+            if (riskText.includes('低')) {
+                riskEl.className = 'risk-low';
+                document.getElementById('mainWeatherIcon').textContent = '☀️';
+            } else if (riskText.includes('中')) {
+                riskEl.className = 'risk-medium';
+                document.getElementById('mainWeatherIcon').textContent = '⛅';
+            } else if (riskText.includes('高')) {
+                riskEl.className = 'risk-high';
+                document.getElementById('mainWeatherIcon').textContent = '🌧️';
+            } else {
+                riskEl.className = 'risk-extreme';
+                document.getElementById('mainWeatherIcon').textContent = '⛈️';
+            }
+
+            // Description
+            document.getElementById('weatherDescription').textContent =
+                `总记录数: ${weather.total_records} | 拒付率: ${weather.overall_denial.toFixed(2)}%`;
+
+            // Forecast
+            renderForecast(forecast);
+
+            // Charts
+            if (charts) {
+                if (charts.dept_heatmap) {
+                    Plotly.newPlot('heatmapChart', JSON.parse(charts.dept_heatmap.replace(/<[^>]*>/g, ''))?.data || [], JSON.parse(charts.dept_heatmap.replace(/<[^>]*>/g, ''))?.layout || {});
+                }
+                if (charts.trend) {
+                    Plotly.newPlot('trendChart', JSON.parse(charts.trend.replace(/<[^>]*>/g, ''))?.data || [], JSON.parse(charts.trend.replace(/<[^>]*>/g, ''))?.layout || {});
+                }
+                if (charts.overview) {
+                    Plotly.newPlot('overviewChart', JSON.parse(charts.overview.replace(/<[^>]*>/g, ''))?.data || [], JSON.parse(charts.overview.replace(/<[^>]*>/g, ''))?.layout || {});
+                }
+            }
+
+            // Report text
+            document.getElementById('reportText').textContent = data.report || '暂无分析报告';
+
+            // Download button
+            document.getElementById('downloadBtn').addEventListener('click', downloadReport);
+            document.getElementById('exportExcel').addEventListener('click', exportExcel);
+            document.getElementById('exportCSV').addEventListener('click', exportCSV);
+            document.getElementById('exportPDF').addEventListener('click', exportPDF);
+        }
+
+        function renderForecast(forecast) {
+            const container = document.getElementById('forecastContainer');
+            container.innerHTML = '';
+
+            if (!forecast || forecast.error) {
+                container.innerHTML = '<p class="text-muted">数据不足，无法预测</p>';
+                return;
+            }
+
+            const dates = forecast.dates || [];
+            const rates = forecast.predicted_denial_rates || [];
+            const trend = forecast.trend || '稳定';
+            const confidenceIntervals = forecast.confidence_intervals || [];
+            const overallConfidence = forecast.confidence || 0;
+
+            // 添加整体置信度信息
+            const confInfo = document.createElement('div');
+            confInfo.className = 'col-12 mb-3';
+            confInfo.innerHTML = `
+                <div class="alert alert-info mb-0">
+                    <strong>预测置信度：</strong> ${overallConfidence}% |
+                    <strong>趋势：</strong> ${trend}
+                </div>
+            `;
+            container.appendChild(confInfo);
+
+            for (let i = 0; i < Math.min(dates.length, 7); i++) {
+                const date = new Date(dates[i]);
+                const rate = rates[i] || 0;
+                const ci = confidenceIntervals[i] || { lower: rate, upper: rate };
+
+                const item = document.createElement('div');
+                item.className = 'col-6 col-md-3';
+                item.innerHTML = `
+                    <div class="forecast-item">
+                        <div class="forecast-date">${date.toLocaleDateString('zh-CN')}</div>
+                        <div class="forecast-rate ${rate > 20 ? 'text-danger' : rate > 10 ? 'text-warning' : 'text-success'}">
+                            ${rate}%
+                        </div>
+                        <small class="text-muted">80% 置信区间</small>
+                        <div class="small text-info">
+                            ${ci.lower}% ~ ${ci.upper}%
+                        </div>
+                    </div>
+                `;
+                container.appendChild(item);
+            }
+        }
+
+        async function downloadReport() {
+            const filename = sessionStorage.getItem('filename');
+            if (!filename) {
+                alert('未找到文件名');
+                return;
+            }
+
+            window.location.href = `/download_report?filename=${encodeURIComponent(filename)}`;
+        }
+
+        function exportExcel() {
+            const filename = sessionStorage.getItem('filename');
+            if (!filename) {
+                alert('未找到文件名');
+                return;
+            }
+            window.location.href = `/export/excel?filename=${encodeURIComponent(filename)}`;
+        }
+
+        function exportCSV() {
+            const filename = sessionStorage.getItem('filename');
+            if (!filename) {
+                alert('未找到文件名');
+                return;
+            }
+            window.location.href = `/export/csv?filename=${encodeURIComponent(filename)}`;
+        }
+
+        function exportPDF() {
+            const filename = sessionStorage.getItem('filename');
+            if (!filename) {
+                alert('未找到文件名');
+                return;
+            }
+            window.location.href = `/export/pdf?filename=${encodeURIComponent(filename)}`;
+        }
+
+        function showError(message) {
+            document.getElementById('loadingSection').innerHTML = `
+                <div class="alert alert-danger">
+                    <h4>❌ 错误</h4>
+                    <p>${message}</p>
+                    <a href="/" class="btn btn-primary">返回上传页面</a>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>

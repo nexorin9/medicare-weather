@@ -1,0 +1,235 @@
+# 医保拒付天气预报 - 配置文件
+# Medicare Denial Weather Forecast - Configuration File
+
+# 天气隐喻映射阈值配置
+weather_thresholds:
+  # 拒付率阈值（用于天气等级划分：降水概率）
+  denial_rate:
+    low: 5       # <5%: 晴天，降水概率低
+    medium: 15    # 5-15%: 多云，降水概率中等
+    high: 30      # 15-30%: 阴天，降水概率较高
+    extreme: 30  # >=30%: 暴雨，降水概率极高
+
+  # 通过率阈值（用于气压映射）
+  approval_rate:
+    low: 70      # <70%: 低气压（可能表示压力大）
+    medium: 85   # 70-85%: 正常气压
+    high: 95      # 85-95%: 高气压（表示顺畅）
+    baseline: 1013  # 基准气压值 (hPa)
+
+  # 欺诈风险阈值（用于风力等级映射）
+  fraud_risk:
+    low: 20       # 0-20: 微风
+    medium: 40    # 20-40: 轻风
+    high: 60      # 40-60: 强风
+    extreme: 60  # >60: 台风级
+
+  # 高费用异常阈值（用于极端天气标记）
+  extreme_fee:
+    low: 5000     # <5000元: 正常费用
+    medium: 10000 # 5000-10000元: 偏高
+    high: 20000   # 10000-20000元: 高费用预警
+    extreme: 20000 # >=20000元: 极端高费用（台风/暴雨级别）
+
+# 预测模型参数
+prediction:
+  # 逻辑回归参数
+  logistic_regression:
+    max_iter: 1000        # 最大迭代次数
+    solver: lbfgs          # 优化算法
+    C: 1.0                 # 正则化参数（越小越保守）
+
+  # 趋势预测参数
+  trend:
+    min_data_points: 10   # 最少数据点数量
+    window_size: 7         # 滑动窗口大小（天）
+    confidence_level: 0.95 # 置信区间置信水平
+
+  # 预测时长选项
+  forecast_days:
+    default: 7             # 默认预测天数
+    max: 30                # 最大预测天数
+    options: [7, 14, 21, 30]
+
+# LLM Prompt 模板配置
+llm_prompts:
+  # 天气报告生成模板
+  weather_report: |
+    你是一位医院医保管理专家，擅长用通俗的天气隐喻向管理者解释医保审核风险。
+
+    请根据以下数据，生成一份通俗易懂的"天气风险报告"：
+
+    ## 当前天气数据
+    {weather_data}
+
+    ## 趋势预测数据
+    {trend_data}
+
+    要求：
+    1. 用天气预报的语言描述当前医保审核状态
+    2. 突出高风险科室/病种，用"预警信号"提示
+    3. 提供具体的整改建议（用"建议措施"格式）
+    4. 语言简洁专业，适合院领导阅读
+    5. 控制在300字以内
+
+  # 科室预警生成模板
+  department_alert: |
+    你是一位医院医保管理专家。
+
+    请为以下高风险科室生成预警信息：
+
+    ## 科室数据
+    {department_data}
+
+    要求：
+    1. 用"天气预警"格式表述风险等级
+    2. 指出主要风险点
+    3. 提供可执行的整改建议
+    4. 控制在100字以内
+
+  # 整改建议生成模板
+  action_suggestions: |
+    你是一位医院医保管理专家，擅长分析拒付原因并提出整改建议。
+
+    请分析以下风险项，生成针对性的整改建议：
+
+    ## 风险项
+    {risk_items}
+
+    要求：
+    1. 针对每个风险项提出具体建议
+    2. 建议要可操作、可落地
+    3. 按优先级排序
+    4. 控制在200字以内
+
+  # 系统提示词
+  system_prompt: |
+    你是一位专业的医院医保管理顾问，擅长数据分析与风险预警。
+    你的任务是帮助医院管理者直观理解医保审核风险分布。
+    请用通俗易懂的语言和专业严谨的分析，提供有价值的决策支持。
+
+# 数据验证配置
+validation:
+  # 允许的文件格式
+  allowed_file_types:
+    - .xlsx
+    - .xls
+    - .csv
+
+  # 必需列名（支持多种命名方式）
+  required_columns:
+    department:
+      - 科室
+      - 科室名
+      - 科室名称
+      - dept
+      - department
+    doctor:
+      - 医生
+      - 医生名
+      - 医生姓名
+      - doc
+      - doctor
+    disease:
+      - 病种
+      - 病种名
+      - 疾病
+      - disease
+    fee:
+      - 费用
+      - 总费用
+      - 金额
+      - fee
+      - amount
+    insurance_type:
+      - 医保类型
+      - 医保
+      - insurance
+      - insurance_type
+    result:
+      - 审核结果
+      - 结果
+      - 状态
+      - result
+      - status
+    date:
+      - 日期
+      - 结算日期
+      - date
+
+  # 拒付结果匹配值
+  denial_values:
+    - 拒付
+    - 不通过
+    - 扣除
+    - 扣款
+    - 拒绝
+    - denied
+    - rejected
+
+# 可视化配置
+visualization:
+  # 图表颜色主题
+  colors:
+    sunny: "#FFD700"        # 晴天 - 金色
+    cloudy: "#87CEEB"       # 多云 - 天蓝色
+    rainy: "#4682B4"        # 雨天 - 钢蓝色
+    stormy: "#191970"       # 暴风雨 - 深蓝色
+    pressure_high: "#FF6347" # 高气压 - 番茄红
+    pressure_normal: "#32CD32" # 正常气压 - 绿
+    pressure_low: "#9370DB"  # 低气压 - 紫
+
+  # 图表尺寸
+  chart:
+    width: 800
+    height: 600
+    dpi: 100
+
+# 导出配置
+export:
+  # 默认输出格式
+  default_format: html
+
+  # 支持的格式
+  supported_formats:
+    - html
+    - pdf
+    - excel
+    - csv
+
+  # 文件命名模板
+  filename_template: "medicare_weather_report_{timestamp}"
+
+# 个性化配置（医院可根据实际情况调整）
+hospital_customization:
+  # 医院名称
+  hospital_name: "某市人民医院"
+
+  # 医院等级
+  hospital_level: "三级甲等"
+
+  # 科室列表（可自定义）
+  departments:
+    - 心内科
+    - 神经内科
+    - 呼吸内科
+    - 消化内科
+    - 骨科
+    - 普外科
+    - 泌尿外科
+    - 妇产科
+    - 儿科
+    - ICU
+
+  # 医保类型
+  insurance_types:
+    - 职工医保
+    - 居民医保
+    - 新农合
+    - 自费
+
+  # 风险容忍度（数值越高越严格）
+  risk_tolerance:
+    denial_rate_threshold: 15   # 拒付率预警阈值
+    fraud_score_threshold: 40   # 欺诈风险阈值
+    extreme_fee_threshold: 15000 # 极端高费用阈值
